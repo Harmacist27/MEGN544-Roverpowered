@@ -9,7 +9,7 @@ tol = 1e-9;
 
 q = [0.4; 0; -0.6; 0.3]; % joint 2 is the fixed bend (ignored)
 H = dhFwdKine(tl, q);
-P = [H(1,4); H(2,4); q(1) + q(3) + q(4)];
+P = [H(1,4); H(2,4); q(1) + q(3) + q(4)]
 
 % Test 1: both IK branches should reproduce the full target pose
 [t1, t3, t4, ok] = planarIK(tl, P);

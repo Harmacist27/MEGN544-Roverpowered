@@ -36,6 +36,11 @@ function [th1, th3, th4, reachable] = planarIK(link_list, P_planar, th_last)
 % in the arm's working plane. (theta(1)_base, the eliminated yaw joint, is
 % recovered afterward via atan2(Py_world,Px_world) -- not part of this derivation.)
 
+%% allocate solution vectors
+th3_sols = zeros(1,2);
+th1_sols = zeros(1,2);
+th4_sols = zeros(1,2);
+
 %% recover arm geometry
 a = [link_list.a];
 d = [link_list.d];
@@ -71,41 +76,28 @@ end
 
 cos_arg = max(min(cos_arg, 1), -1); % clamp after reachable has been determined
 
-th3(1) = beta + acos(cos_arg); % branch 1 ("elbow" configuration A)
-th3(2) = beta - acos(cos_arg); % branch 2 ("elbow" configuration B)
+th3_sols(1) = beta + acos(cos_arg); % branch 1 ("elbow" configuration A)
+th3_sols(2) = beta - acos(cos_arg); % branch 2 ("elbow" configuration B)
 
 %% solve theta(1) from the wrist-point direction
 th1_of = @(th3) atan2(Pwy,Pwx) - atan2(a(3)*sin(th3)+d(2), a(2)+a(3)*cos(th3));
 
-th1(1) = th1_of(th3(1));
-th1(2) = th1_of(th3(2));
+th1_sols(1) = th1_of(th3_sols(1));
+th1_sols(2) = th1_of(th3_sols(2));
 
 %% solve theta(4) from the orientation constraint
 th4_of = @(th1, th3) phi - th1 - th3;
 
-th4(1) = th4_of(th1(1), th3(1));
-th4(2) = th4_of(th1(2), th3(2));
-
-%% Display closed-form symbolic solutions
-%{
-disp('=== Solution branch 1 ===');
-disp('theta(3) ='); pretty(simplify(th3(1)))
-disp('theta(1) ='); pretty(simplify(th1(1)))
-disp('theta(4) ='); pretty(simplify(th4(1)))
-
-disp('=== Solution branch 2 ===');
-disp('theta(3) ='); pretty(simplify(th3(2)))
-disp('theta(1) ='); pretty(simplify(th1(1)))
-disp('theta(4) ='); pretty(simplify(th4(4)))
-%}
+th4_sols(1) = th4_of(th1_sols(1), th3_sols(1));
+th4_sols(2) = th4_of(th1_sols(2), th3_sols(2));
 
 %% Select solution set
 
-sols = [th1', zeros(2,1), th3', th4'];
+sols = [th1_sols', zeros(2,1), th3_sols', th4_sols'];
 
 sols_arm = sols + os';
 
-if exist('th_last', 'var')
+if nargin == 3
     diff = sols_arm - th_last';
     distances = abs(wrapToPi(diff));
     scores = sum(distances, 2);
