@@ -1,22 +1,22 @@
 % planarIK: Returns the joint angles required to reach the desired
-% transformation for the arm.
+% transformation for the rover arm.
 %
 % [th1, th3, th4, reachable] = planarIK(link_list, P_planar, th_last)
 % 
-% th1 - th4 = joint angles according to the robot's encoders. These are
-% real scalar values if th_last is provided, and are 2x1 vectors if th_last
-% is not provided (one for each possible solution). Note, there is no th2
-% because this joint is static.
+% th1, th2, th4 = joint angles according to the robot's encoders. These are
+%   real scalar values if th_last is provided, and are 2x1 vectors if
+%   th_last is not provided (one for each possible solution). Note, there
+%   is no th2 because this joint is static.
 % reachable = true if transform can be achieved, false if otherwise
 % 
 % P_planar = desired planar end-effector location, rotation handled by
-% robotic base
+%   robotic base
 % th_last = 3x1 vector of last set of thetas used to select a specific
-% solution. If th_last is not provided, then all possibilities are
-% provided, otherwise return the closest solution to th_last.
+%   solution. If th_last is not provided, then all possibilities are
+%   provided, otherwise return the closest solution to th_last.
 %
-% This solves the IK directly, and is much computationally faster than
-% dhInvKine.m which solves iteratively on each step
+% Note: this function solves the IK directly, and is much computationally 
+% faster than dhInvKine.m which solves iteratively on each step
 %
 % Jack Saussy
 % 10899349
