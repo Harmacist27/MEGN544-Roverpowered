@@ -1,22 +1,22 @@
 % planarIK: Returns the joint angles required to reach the desired
-% transformation for the arm.
+% transformation for the rover arm.
 %
-% [th1, th3, th4, reachable] = planarIK(P_planar, th_last)
+% [th1, th3, th4, reachable] = planarIK(link_list, P_planar, th_last)
 % 
-% th1 - th4 = joint angles according to the robot's encoders. These are
-% real scalar values if th_last is provided, and are 8x1 vectors if th_last
-% is not provided (one for each possible solution). Note, there is no th2
-% because this joint is static.
+% th1, th2, th4 = joint angles according to the robot's encoders. These are
+%   real scalar values if th_last is provided, and are 2x1 vectors if
+%   th_last is not provided (one for each possible solution). Note, there
+%   is no th2 because this joint is static.
 % reachable = true if transform can be achieved, false if otherwise
 % 
 % P_planar = desired planar end-effector location, rotation handled by
-% robotic base
-% th_last = 6x1 vector of last set of thetas used to select a specific
-% solution. If th_last is not provided, then all possibilities are
-% provided, otherwise return the closest solution to th_last.
+%   robotic base
+% th_last = 3x1 vector of last set of thetas used to select a specific
+%   solution. If th_last is not provided, then all possibilities are
+%   provided, otherwise return the closest solution to th_last.
 %
-% This solves the IK directly, and is much computationally faster than
-% dhInvKine.m which solves iteratively on each step
+% Note: this function solves the IK directly, and is much computationally 
+% faster than dhInvKine.m which solves iteratively on each step
 %
 % Jack Saussy
 % 10899349
@@ -44,7 +44,7 @@ th4_sols = zeros(1,2);
 %% recover arm geometry
 a = [link_list.a];
 d = [link_list.d];
-os = [link_list.offset]';
+os = [link_list([1 3 4]).offset];
 
 %% wrist point (back off the last link a(4) along phi
 Px = P_planar(1);
@@ -93,9 +93,9 @@ th4_sols(2) = th4_of(th1_sols(2), th3_sols(2));
 
 %% Select solution set
 
-sols = [th1_sols', zeros(2,1), th3_sols', th4_sols'];
+sols = [th1_sols', th3_sols', th4_sols'];
 
-sols_arm = sols + os';
+sols_arm = sols + os;
 
 if nargin == 3
     diff = sols_arm - th_last';
@@ -105,13 +105,13 @@ if nargin == 3
     th_new = th_last' + wrapToPi(sols_arm(idx, :) - th_last');
 
     th1 = th_new(1);
-    th3 = th_new(3);
-    th4 = th_new(4);
+    th3 = th_new(2);
+    th4 = th_new(3);
 else
     th_new = sols_arm;
     th1 = th_new(:,1);
-    th3 = th_new(:,3);
-    th4 = th_new(:,4);
+    th3 = th_new(:,2);
+    th4 = th_new(:,3);
 end
 
 end

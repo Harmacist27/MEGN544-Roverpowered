@@ -34,6 +34,8 @@ ddot_list = zeros(3, N+1);
 w_total = [0; 0; 0]; % base angular velocity (0 for fixed base, nonzero for mobile manipulator)
 v_total = [0; 0; 0];
 
+num_static = 0;
+
 %% First pass: build d_list, z_list, w_list, v_total, update T
 
 
@@ -45,25 +47,26 @@ for i = 1:N
     w_list(:, i) = w_total; 
 
     if linkList(i).isRotary == 1 % revolute, only d_i defined by linkList
-        theta_i = paramList(i) - linkList(i).offset;
+        theta_i = paramList(i-num_static) - linkList(i).offset;
         d_i = linkList(i).d;
         if exist('paramRateList', 'var')
-            w_total = w_total + paramRateList(i) * z_list(:, i);
+            w_total = w_total + paramRateList(i-num_static) * z_list(:, i);
         end
     elseif linkList(i).isRotary == 0 % prismatic, only theta_i defined by linkList
         theta_i = linkList(i).theta;
-        d_i = paramList(i) - linkList(i).offset;
+        d_i = paramList(i-num_static) - linkList(i).offset;
     else % static case, both d_i and theta_i defined by linkList
         theta_i = linkList(i).theta;
         d_i = linkList(i).d;
+        num_static = num_static + 1;
     end
-    T_this = dhTrans(linkList(i).a, d_i, linkList(i).alpha, theta_i); % ^{i-1}T_i
+    T_this = dhTransform(linkList(i).a, d_i, linkList(i).alpha, theta_i); % ^{i-1}T_i
 
     % v_{0,i} = v_{0,i-1} + w_{0,i} x d_{i,i+1}
     v_total = v_total + cross(w_total, T(1:3,1:3) * T_this(1:3,4)); 
 
     if linkList(i).isRotary == 0 && exist('paramRateList', 'var')
-        v_total = v_total + paramRateList(i) * z_list(:, i);
+        v_total = v_total + paramRateList(i-num_static) * z_list(:, i);
     end
 
     T = T * T_this; % now holds ^0T_i
