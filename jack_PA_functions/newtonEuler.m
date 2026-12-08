@@ -2,14 +2,14 @@
 %
 % [jointTorques] = newtonEuler( linkList, paramList, paramListDot, paramListDDot, boundry_conditions )
 %
-% jointTorques = vector of torques applied between each link to achieve
-% desired inverse dynamics.
+% jointTorques = (M x 1) vector of torques applied between each link to
+% achieve desired inverse dynamics.
 %
 % linkList = (N x 1 array) list of all the joint parameters (structs)
 % created by createLink.
-% paramList = (N x 1 array) current joint angles/distances.
-% paramListDot = (N x 1 array) current joint velocities.
-% paramListDDot = (N x 1 array) current joint accelerations.
+% paramList = (M x 1 array) current joint angles/distances of moving joints.
+% paramListDot = (M x 1 array) current joint velocities of moving joints.
+% paramListDDot = (M x 1 array) current joint accelerations of moving joints.
 % boundry_conditions = (struct) contains:
 %   base_angular_velocity and
 %   base_angular_acceleration
@@ -158,7 +158,7 @@ f = Toi(1:3, 1:3)*f;
 n = Toi(1:3, 1:3)*n;
 
 % preallocate joint torque vector
-jointTorques = zeros(numJoints,1); % preallocate for speed
+jointTorques = zeros(numJoints-num_static,1); % preallocate for speed
 
 for i = numJoints:-1:1 % From Last joint to base
     
