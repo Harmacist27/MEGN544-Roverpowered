@@ -1,4 +1,4 @@
-addpath('jack_PA_functions');
+addpath(fullfile(fileparts(mfilename('fullpath')), 'jack_PA_functions'));
 
 %% Define the arm's links
 

@@ -30,6 +30,8 @@ tk = trajectory(:,1);
 qk = trajectory(:,2:end);
 
 N = length(tk);
+M = size(qk, 2);
+p = qk(1,:);  v = zeros(1, M);  a = zeros(1, M);
 
 % handle out-of-range times
 if t <= tk(1) % before start time
@@ -45,9 +47,9 @@ elseif t >= tk(N) % after end time
 end
 
 % precompute segment quantities 
+Tk = zeros(N-1, 1);
 for k = 1:N-1
-    Tk(k) = tk(k+1) - tk(k); % segment duration
-    vlin(k,:) = (qk(k+1,:) - qk(k,:)) / Tk(k); % linear segment velocity
+    Tk(k) = tk(k+1) - tk(k);
 end
 
 % blend duration
@@ -58,6 +60,18 @@ for k = 2:N-1
     tb(k) = transPercent * min(Tk(k-1), Tk(k));
 end
 
+vlin = zeros(N-1, size(qk,2));
+for k = 1:N-1
+    Teff = Tk(k);
+    if k == 1
+        Teff = Teff - tb(1)/2;
+    end
+    if k == N-1
+        Teff = Teff - tb(N)/2;
+    end
+    vlin(k,:) = (qk(k+1,:) - qk(k,:)) / Teff;
+end
+
 % compute blend acceleration at each waypoint
 ablend = zeros(N, size(qk,2)); % constant blend acceleration
 ablend(1,:) =  vlin(1,:) / tb(1); % start blend acceleration
@@ -65,6 +79,8 @@ ablend(N,:) = -vlin(N-1,:) / tb(N); % end blend acceleration
 for k = 2:N-1
     ablend(k,:) = (vlin(k,:) - vlin(k-1,:)) / (2*tb(k)); 
 end
+
+v_in = zeros(1, size(qk,2));
 
 % where does t land?
 for k = 1:N % inside blend region around waypoint
@@ -83,7 +99,12 @@ for k = 1:N % inside blend region around waypoint
     end
 
     if inBlend
-        p = qk(k,:) + v_in*tau + 0.5*ablend(k,:)*(tau^2 + tb(k)^2);
+        if k == 1 || k == N
+            c = 0; % one-sided blend: starts/ends at rest exactly on the waypoint
+        else
+            c = tb(k)^2; % centered blend
+        end
+        p = qk(k,:) + v_in*tau + 0.5*ablend(k,:)*(tau^2 + c);
         v = v_in + ablend(k,:)*tau;
         a = ablend(k,:);
         return
@@ -103,14 +124,11 @@ for k = 1:N-1 % linear region
     end
 
     if t > tk(k) + startWidth && t < tk(k+1) - endWidth
-        tau = startWidth;
+        shift = 0;
         if k == 1
-            v_in = 0;
-        else
-            v_in = (vlin(k-1,:) + vlin(k,:)) / 2;
+            shift = tb(1)/2;
         end
-        p_blend_end = qk(k,:) + v_in*tau + 0.5*ablend(k,:)*(tau^2 + tb(k)^2);
-        p = p_blend_end + vlin(k,:) * (t - (tk(k) + startWidth));
+        p = qk(k,:) + vlin(k,:)*(t-tk(k) - shift);
         v = vlin(k,:);
         a = zeros(1, size(qk,2));
         return
