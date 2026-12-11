@@ -18,8 +18,8 @@ Kd_motor = 3; % Derivative //Good: 2
 Ts = 5e-4; %20kHz 
 
 % Test Motor and Controller
-test_voltage = 5; % V
-test_theta_dot_des = 10; % rad/s
+test_voltage = 12; % V
+test_theta_dot_des = 20; % rad/s
 step_time = 1; % s
 
 % Rover Parameters
@@ -29,46 +29,47 @@ r_w = .0425; % Wheel Radius (m)
 % Test rover platform
 test_Vl = 12;
 test_Vr = 12;
-vf_op = (10 + 10)*r_w/2;
+vf_op = (20 + 20)*r_w/2;
 phi_op = 0;
-A_test = [A_motor, zeros(2,7);
-    zeros(2,2), A_motor, zeros(2,5);
-    -1/b_rover, 0, 1/b_rover, 0, vf_op/b_rover, zeros(1,4);
-    0, 0, 0, 0, 0, 1, Ts, 0, 0;
-    r_w*cos(phi_op)/2, 0, r_w*cos(phi_op)/2, 0, -sin(phi_op)*vf_op, zeros(1,4); 
-    0, 0, 0, 0, 0, 0, 0, 1, Ts;
-    r_w*sin(phi_op)/2, 0, r_w*sin(phi_op)/2, 0, cos(phi_op)*vf_op, zeros(1,4);
-    ];
-B_test = [B_motor, zeros(2,1);
+% CT System Matrices
+Ac_test = [A_motor, zeros(2,5);
+    zeros(2,2), A_motor, zeros(2,3);
+    -r_w/b_rover, 0, r_w/b_rover, 0, 0, 0, 0;
+    r_w*cos(phi_op)/2, 0, r_w*cos(phi_op)/2, 0, -sin(phi_op)*vf_op, 0, 0;
+    r_w*sin(phi_op)/2, 0, r_w*sin(phi_op)/2, 0,  cos(phi_op)*vf_op, 0, 0];
+Bc_test = [B_motor, zeros(2,1);
     zeros(2,1), B_motor;
-    zeros(5,2)];
-C_test = [1, zeros(1,8);
-    zeros(1,2), 1, zeros(1,6);
-    zeros(5,4), eye(5)];
-D_test = zeros(7,2);
+    zeros(3,2)];
+Cc_test = eye(7);
+Dc_test = zeros(7,2);
 
+% Discretize Test System
+sys_c = ss(Ac_test, Bc_test, Cc_test, Dc_test);
+sys_d = c2d(sys_c, Ts, 'zoh');
 
+A_test = sys_d.A;
+B_test = sys_d.B;
+C_test = sys_d.C;
+D_test = sys_d.D;
 
 % Rover Control
 % Pick gains for different operating points
 % K is set up to store all controller gains and necessary operating points
-% Each K_i is a 2x9 matrix 
+% Each K_i is a 2x7 matrix 
 % the last row stores a vector with q_op
-K = zeros(12,9);
+K = zeros(12,7);
 for n = 0:1:3
     % State operating point
-    theta_dot_l_op = 26;
+    theta_dot_l_op = 20;
     i_l_op = 0;
-    theta_dot_r_op = 26;
+    theta_dot_r_op = 20;
     i_r_op = 0;
     phi_op = n*pi/2;
     x_op = 0;
-    vx_op = (r_w*cos(phi_op)*theta_dot_l_op + r_w*cos(phi_op)*theta_dot_r_op)/2;
     y_op = 0;
-    vy_op = (r_w*sin(phi_op)*theta_dot_l_op + r_w*sin(phi_op)*theta_dot_r_op)/2;
     
 
-    q_op = [theta_dot_l_op; i_l_op; theta_dot_r_op; i_r_op; phi_op; x_op; vx_op; y_op; vy_op];
+    q_op = [theta_dot_l_op; i_l_op; theta_dot_r_op; i_r_op; phi_op; x_op; y_op];
 
     % Input operating point
     Vl_op = 0;
@@ -76,43 +77,47 @@ for n = 0:1:3
     u_op = [Vl_op; Vr_op];
 
     % Output operating point
-    p_op = [theta_dot_l_op; theta_dot_r_op;  phi_op; x_op; vx_op; y_op; vy_op];
+    p_op = [theta_dot_l_op; theta_dot_r_op;  phi_op; x_op; y_op];
 
     % Forward Velocity Operating Point
     vf_op = (theta_dot_l_op + theta_dot_r_op)*r_w/2;
 
     % Linearized system
-    A_op = [A_motor, zeros(2,7);
-            zeros(2,2), A_motor, zeros(2,5);
-            -1/b_rover, 0, 1/b_rover, 0, vf_op/b_rover, zeros(1,4);
-            0, 0, 0, 0, 0, 1, Ts, 0, 0;
-            r_w*cos(phi_op)/2, 0, r_w*cos(phi_op)/2, 0, -sin(phi_op)*vf_op, zeros(1,4); 
-            0, 0, 0, 0, 0, 0, 0, 1, Ts;
-            r_w*sin(phi_op)/2, 0, r_w*sin(phi_op)/2, 0, cos(phi_op)*vf_op, zeros(1,4);
-            ];
-    B_op = [B_motor, zeros(2,1);
-            zeros(2,1), B_motor;
-            zeros(5,2)];
-    C_op = [1, zeros(1,8);
-            zeros(1,2), 1, zeros(1,6);
-            zeros(5,4), eye(5)];
-    D_op = zeros(7,2);
-    sys = ss(A_op, B_op, C_op, D_op, Ts);
+    % CT System Matrices
+    Ac = [A_motor, zeros(2,5);
+        zeros(2,2), A_motor, zeros(2,3);
+        -r_w/b_rover, 0, r_w/b_rover, 0, 0, 0, 0;
+        r_w*cos(phi_op)/2, 0, r_w*cos(phi_op)/2, 0, -sin(phi_op)*vf_op, 0, 0;
+        r_w*sin(phi_op)/2, 0, r_w*sin(phi_op)/2, 0,  cos(phi_op)*vf_op, 0, 0];
+    Bc = [B_motor, zeros(2,1);
+        zeros(2,1), B_motor;
+        zeros(3,2)];
+    Cc = eye(7);
+    Dc = zeros(7,2);
+
+    % Discretize Linearized System
+    sys_c = ss(Ac, Bc, Cc, Dc);
+    sys_d = c2d(sys_c, Ts, 'zoh');
+
+    A_op = sys_d.A;
+    B_op = sys_d.B;
+    C_op = sys_d.C;
+    D_op = sys_d.D;
 
     % Optimal control
     % Philosophy: 
     %   Control x,y, and phi. 
-    %   Low cost on vx, vy, theta_dot_L/R, and i_L/R
+    %   Low cost on theta_dot_L/R and i_L/R
     %   Low cost for controller effort
-    Q = diag([.1, .1, .1, .1, 1, 1, .1, 1, .1]);
+    Q = diag([.001, .001, .001, .001, 1, 10, 10,]);
     R = diag([.1 .1]);
     K_curr = dlqr(A_op, B_op, Q, R);
-    K(3*n+1:3*n+2,1:9) = K_curr;
-    K(3*n+3, 1:9) = q_op';
+    K(3*n+1:3*n+2,1:7) = K_curr;
+    K(3*n+3, 1:7) = q_op';
 end
 
 % Path: Rigid Figure 8
-run_time = 10;
+run_time = 200;
 t = linspace(0, run_time, run_time*1000);
 q1_ref = zeros(size(t)); % theta_dot_l
 q2_ref = zeros(size(t)); % i_l
@@ -120,84 +125,83 @@ q3_ref = zeros(size(t)); % theta_dot_r
 q4_ref = zeros(size(t)); % i_r
 q5_ref = zeros(size(t)); % phi
 q6_ref = zeros(size(t)); % x
-q7_ref = zeros(size(t)); % vx
-q8_ref = zeros(size(t)); % y
-q9_ref = zeros(size(t)); % vy
+q7_ref = zeros(size(t)); % y
+speed = 0.25;
 for i = 2:length(t)
     currentTime = t(i);
     dt = t(i)-t(i-1);
-    if currentTime < 2
-        q6_ref(i) = q6_ref(i-1) + dt;
-        q8_ref(i) = q8_ref(i-1) + dt;
+    if currentTime < .05*run_time
+        q6_ref(i) = q6_ref(i-1) + speed*dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = pi/4;
-    elseif currentTime < 5
-        q6_ref(i) = q6_ref(i-1)+dt;
-        q8_ref(i) = q8_ref(i-1);
+    elseif currentTime < .125*run_time
+        q6_ref(i) = q6_ref(i-1)+ speed*dt;
+        q7_ref(i) = q7_ref(i-1);
         q5_ref(i) = 0;
-    elseif currentTime < 7
-        q6_ref(i) = q6_ref(i-1)+dt;
-        q8_ref(i) = q8_ref(i-1)-dt;
+    elseif currentTime < .175*run_time
+        q6_ref(i) = q6_ref(i-1) + speed*dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -pi/4;
-    elseif currentTime < 10
+    elseif currentTime < .25*run_time
         q6_ref(i) = q6_ref(i-1);
-        q8_ref(i) = q8_ref(i-1)-dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -pi/2;
-    elseif currentTime < 12
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1)-dt;
+    elseif currentTime < .3*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -3*pi/4;
-    elseif currentTime < 15
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1);
+    elseif currentTime < .375*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1);
         q5_ref(i) = -pi;
-    elseif currentTime < 17
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1)+dt;
+    elseif currentTime < .425*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = -5*pi/4;
-    elseif currentTime < 20
+    elseif currentTime < .5*run_time
         q6_ref(i) = q6_ref(i-1);
-        q8_ref(i) = q8_ref(i-1)+dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = -3*pi/2;
-    elseif currentTime < 22
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1)+dt;
+    elseif currentTime < .55*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = -5*pi/4;
-    elseif currentTime < 25
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1);
+    elseif currentTime < .625*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1);
         q5_ref(i) = -pi;
-    elseif currentTime < 27
-        q6_ref(i) = q6_ref(i-1)-dt;
-        q8_ref(i) = q8_ref(i-1)-dt;
+    elseif currentTime < .675*run_time
+        q6_ref(i) = q6_ref(i-1) - speed*dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -3*pi/4;
-    elseif currentTime < 30
+    elseif currentTime < .75*run_time
         q6_ref(i) = q6_ref(i-1);
-        q8_ref(i) = q8_ref(i-1)-dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -pi/2;
-    elseif currentTime < 32
-        q6_ref(i) = q6_ref(i-1)+dt;
-        q8_ref(i) = q8_ref(i-1)-dt;
+    elseif currentTime < .8*run_time
+        q6_ref(i) = q6_ref(i-1) + speed*dt;
+        q7_ref(i) = q7_ref(i-1) - speed*dt;
         q5_ref(i) = -pi/4;
-    elseif currentTime < 35
-        q6_ref(i) = q6_ref(i-1)+dt;
-        q8_ref(i) = q8_ref(i-1);
+    elseif currentTime < .875*run_time
+        q6_ref(i) = q6_ref(i-1) + speed*dt;
+        q7_ref(i) = q7_ref(i-1);
         q5_ref(i) = 0;
-    elseif currentTime < 37
-        q6_ref(i) = q6_ref(i-1)+dt;
-        q8_ref(i) = q8_ref(i-1)+dt;
+    elseif currentTime < .925*run_time
+        q6_ref(i) = q6_ref(i-1) + speed*dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = pi/4;
-    elseif currentTime < 40
+    elseif currentTime < run_time
         q6_ref(i) = q6_ref(i-1);
-        q8_ref(i) = q8_ref(i-1)+dt;
+        q7_ref(i) = q7_ref(i-1) + speed*dt;
         q5_ref(i) = pi/2;
     else
         q6_ref(i) = q6_ref(i-1);
-        q8_ref(i) = q8_ref(i-1);
+        q7_ref(i) = q7_ref(i-1);
         q5_ref(i) = q5_ref(i-1);
     end
 end
 
-q_ref = [t', q1_ref', q2_ref', q3_ref', q4_ref', q5_ref', q6_ref', q7_ref', q8_ref', q9_ref'];
+q_ref = [t', q1_ref', q2_ref', q3_ref', q4_ref', q5_ref', q6_ref', q7_ref'];
 
 
 % Run Simulink Model
@@ -243,38 +247,51 @@ plot(out.test_q_lin, "-", "LineWidth", 2)
 title("Rover Step Response")
 xlabel("Time (s)")
 ylabel("State Value")
-legend("q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", ...
-    "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9")
+legend("q1", "q2", "q3", "q4", "q5", "q6", "q7", ...
+    "q1_l_i_n", "q2_l_i_n", "q3_l_i_n", "q4_l_i_n", "q5_l_i_n", "q6_l_i_n", "q7_l_i_n")
 hold off
 
 % Reference Tracking of x, y, phi
 figure(4)
 hold on;
 plot(out.q_ref.Time, out.q_ref.Data(:,6), "b--", "LineWidth", 2)
-plot(out.q_ref.Time, out.q_ref.Data(:,8), "r--", "LineWidth", 2)
+plot(out.q_ref.Time, out.q_ref.Data(:,7), "r--", "LineWidth", 2)
 plot(out.q_ref.Time, out.q_ref.Data(:,5), "g--", "LineWidth", 2)
 plot(out.q.Time, out.q.Data(:,6), "b", "LineWidth", 2)
-plot(out.q.Time, out.q.Data(:,8), "r", "LineWidth", 2)
+plot(out.q.Time, out.q.Data(:,7), "r", "LineWidth", 2)
 plot(out.q.Time, out.q.Data(:,5), "g", "LineWidth", 2)
 title("Reference Tracking")
 xlabel("Time (s)")
 ylabel("Reference")
 legend("x_r_e_f (m)", "y_r_e_f (m)", "phi_r_e_f (rad)", "x_a_c_t (m)", "y_a_c_t (m)", "phi_a_c_t (rad)")
 hold off 
+
+% Plot whole path tracking
+figure(5)
+hold on;
+plot(out.q_ref.Data(:,6),out.q_ref.Data(:,7), "b--", "LineWidth", 2, 'DisplayName', 'Reference Path')
+plot(out.q.Data(:,6), out.q.Data(:,7), 'LineWidth', 2, 'Color', 'r', 'DisplayName', 'Rover Path');
+title("Reference Tracking")
+xlabel("x (m)")
+ylabel("y (m)")
+legend()
+hold off;
+
 %% Animation
-Animate = 0;
+Animate = 1;
 if Animate == 1
-    figure(3)
+    figure(6)
     hold on
 
     % Plot reference path
-    plot(out.q_ref.Data(:,6),out.q_ref.Data(:,8), "b--", "LineWidth", 2, 'DisplayName', 'Reference Path')
+    ref = plot(out.q_ref.Data(1,6),out.q_ref.Data(1,7), "b--", "LineWidth", 2, 'DisplayName', 'Reference Path');
     % Plot car location
-    path = plot(out.q.Data(1,6), out.q.Data(1,8), 'LineWidth', 2, 'Color', 'r', 'DisplayName', 'Car Path');
+    path = plot(out.q.Data(1,6), out.q.Data(1,7), 'LineWidth', 2, 'Color', 'r', 'DisplayName', 'Rover Path');
     % Add a body and orientation for the car
-    carBody = plot(out.q.Data(1,6), out.q.Data(1,8), 'ro', 'MarkerSize', 10, 'MarkerFaceColor', 'r', 'DisplayName', 'Car');
-    set(carBody, 'XData', out.q.Data(1,6), 'YData', out.q.Data(1,8));
-    orientation = quiver(out.q.Data(1,6), out.q.Data(1,8), 0, 0, 0, 'Color', 'r', 'LineWidth', 2, 'MaxHeadSize', 2, 'DisplayName', 'Heading');
+    carBody = plot(out.q.Data(1,6), out.q.Data(1,7), 'ro', 'MarkerSize', 10, 'MarkerFaceColor', 'r', 'DisplayName', 'Rover');
+    set(carBody, 'XData', out.q.Data(1,6), 'YData', out.q.Data(1,7));
+    orientation = quiver(out.q.Data(1,6), out.q.Data(1,7), 0, 0, 0, 'Color', 'r', 'LineWidth', 2, 'MaxHeadSize', 2, 'DisplayName', 'Heading');
+    arrow_size = 3;
 
     % Plot settings
     grid on;
@@ -282,21 +299,23 @@ if Animate == 1
     ylabel('y (m)');
     title('Path Tracking Animation');
     legend('Location', 'northeastoutside');
-    axis([-8 8 -6 3]);
+    axis([-40 40 -30 16]);
 
     % Animation Loop
-    for k = 2:length(out.q.Data(:,1))
+    for k = 2:1000:length(out.q.Data(:,1)) % skip some samples for speed
+        % Draw the reference (needs 1 up to current index)
+        set(ref, 'XData', out.q_ref.Data(1:k,6), 'YData', out.q_ref.Data(1:k,7));
         % Draw the line (needs 1 up to current index)
-        set(path, 'XData', out.q.Data(1:k,6), 'YData', out.q.Data(1:k,8));
-
+        set(path, 'XData', out.q.Data(1:k,6), 'YData', out.q.Data(1:k,7));
+        
         % Move the robot body (just uses current index)
-        set(carBody, 'XData', out.q.Data(k,6), 'YData', out.q.Data(k,8));
+        set(carBody, 'XData', out.q.Data(k,6), 'YData', out.q.Data(k,7));
 
         % Show the robot's orientation (just uses current index)
         current_heading = out.q.Data(k,5);
         u = cos(current_heading); 
         v = sin(current_heading);
-        set(orientation, 'XData', out.q.Data(k,6), 'YData', out.q.Data(k,8), 'UData', u * 0.5, 'VData', v * 0.5);
+        set(orientation, 'XData', out.q.Data(k,6), 'YData', out.q.Data(k,7), 'UData', u * arrow_size, 'VData', v * arrow_size);
 
         drawnow;
     end
