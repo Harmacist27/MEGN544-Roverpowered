@@ -2,7 +2,7 @@ function [q, t2] = platformDriveInterpolation(...
     x0, y0, xd, yd, v_max, a_0, t0, t, q_0, r_w)
     
     % Initialize q vector
-    q = zeros(9,1);
+    q = zeros(7,1);
 
     % Heading remains the same
     phi = q_0(5);
@@ -14,7 +14,7 @@ function [q, t2] = platformDriveInterpolation(...
     % No distance case
     if d_t == 0
         q(6) = xd;
-        q(8) = yd;
+        q(7) = yd;
         t2 = t0;
         return
     end
@@ -65,7 +65,7 @@ function [q, t2] = platformDriveInterpolation(...
     q(1) = theta_dot;
     q(3) = theta_dot;
     q(6) = x;
-    q(7) = x_dot;
-    q(8) = y;
-    q(9) = y_dot;
+    % q(7) = x_dot;
+    q(7) = y;
+    % q(9) = y_dot;
 end

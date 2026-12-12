@@ -2,11 +2,11 @@ function [q, t1] = platformTurnInterpolation(...
     phi_d, phi_0, alpha_0, t0, t, q0, b_rover, r_w)
 
     % Initialize q vector
-    q = zeros(9,1);
+    q = zeros(7,1);
 
     % x and y should be the same as previous state
     q(6) = q0(6);
-    q(8) = q0(8);
+    q(7) = q0(7);
 
     % Calculate change in angle
     dphi = atan2(sin(phi_d - phi_0), cos(phi_d-phi_0));
