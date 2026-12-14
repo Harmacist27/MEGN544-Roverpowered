@@ -1,3 +1,4 @@
+%% Define Constants
 % Motor Constants
 J_motor = 2.05e-3; % MOI
 b_motor = 2.0e-3; % Dampening
@@ -28,7 +29,7 @@ r_w = .0425; % Wheel Radius (m)
 
 % Test rover platform
 test_Vl = 12;
-test_Vr = 12;
+test_Vr = 5;
 vf_op = (20 + 20)*r_w/2;
 phi_op = 0;
 % CT System Matrices
@@ -109,7 +110,7 @@ for n = 0:1:3
     %   Control x,y, and phi. 
     %   Low cost on theta_dot_L/R and i_L/R
     %   Low cost for controller effort
-    Q = diag([.001, .001, .001, .001, 1, 10, 10,]);
+    Q = diag([.001, .001, .001, .001, 1, 100, 100,]);
     R = diag([.1 .1]);
     K_curr = dlqr(A_op, B_op, Q, R);
     K(3*n+1:3*n+2,1:7) = K_curr;
@@ -204,14 +205,14 @@ end
 q_ref = [t', q1_ref', q2_ref', q3_ref', q4_ref', q5_ref', q6_ref', q7_ref'];
 
 
-% Run Simulink Model
+%% Run Simulink Model
 open RoverPlatformControl.slx;
 set_param('RoverPlatformControl', 'StopTime', string(run_time));
 run 'RoverPlatformControl.slx'
 open_system('RoverPlatformControl');
 out = sim('RoverPlatformControl');
 
-% Plotting
+%% Plotting
 close all
 
 % Plot Motor Step Response
@@ -223,6 +224,8 @@ plot(out.test_theta_dot, "r", "LineWidth", 2)
 title("Motor Step Response")
 xlabel("Time (s)")
 ylabel("Voltage (V) / Angular Speed (rad/s)")
+xlim([0 10])
+ylim([0 20])
 legend("Voltage", "Angular Speed")
 hold off
 
@@ -249,6 +252,7 @@ xlabel("Time (s)")
 ylabel("State Value")
 legend("q1", "q2", "q3", "q4", "q5", "q6", "q7", ...
     "q1_l_i_n", "q2_l_i_n", "q3_l_i_n", "q4_l_i_n", "q5_l_i_n", "q6_l_i_n", "q7_l_i_n")
+xlim([0 10])
 hold off
 
 % Reference Tracking of x, y, phi
@@ -277,10 +281,29 @@ ylabel("y (m)")
 legend()
 hold off;
 
+%% Plot Pose Error
+pos_err = zeros(size(out.q.Data,1),1);
+angle_err = zeros(size(out.q.Data,1),1);
+for i = 1:size(out.q.Data,1)
+    pos_err(i,1) = norm(out.q_ref.Data(i,6:7) - out.q.Data(i,6:7));
+    angle_err(i,1) = abs(out.q_ref.Data(i,5) - out.q.Data(i,5));
+    
+end
+figure(6)
+hold on;
+plot(out.q_ref.Time, pos_err, "b", "LineWidth", 2, 'DisplayName', '||pos_e_r_r_o_r||')
+plot(out.q_ref.Time, angle_err, "r", "LineWidth", 2, 'DisplayName', 'angle_e_r_r_o_r' )
+title("Pose Error")
+xlabel("Time (s)")
+ylabel("Error (m, rad)")
+legend()
+hold off;
+
+
 %% Animation
-Animate = 1;
+Animate = 0;
 if Animate == 1
-    figure(6)
+    figure(7)
     hold on
 
     % Plot reference path
