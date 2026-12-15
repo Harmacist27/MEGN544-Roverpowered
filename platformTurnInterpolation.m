@@ -28,13 +28,13 @@ function [q, t1] = platformTurnInterpolation(...
     
     % If time is during acceleration
     elseif t < ts
-        phi_dot = alpha(t-t0);
+        phi_dot = alpha*(t-t0);
         phi = phi_0 + (alpha/2)*(t-t0)^2;
     
     % If time is during deceleration
     elseif t < t1
-        phi_dot = alpha(t1-t);
-        phi = phi_0 + (alpha/2)*(t1-t)^2;
+        phi_dot = alpha*(t1-t);
+        phi = phi_d - (alpha/2)*(t1-t)^2;
 
     % If time is post tern
     else 
